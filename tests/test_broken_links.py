@@ -46,6 +46,11 @@ class BrokenLinks(VaultTestCase):
         self.assertEqual(json_result(self.vault)["broken_links"],
                          [{"note": "Home.md", "link": "/Ghost"}])
 
+    def test_stray_backticks_on_other_lines_do_not_hide_links(self):
+        self.note("Home.md", "A stray ` tick here.\n\nSee [[Ghost]].\n\nAnother ` tick.")
+        self.assertEqual(json_result(self.vault)["broken_links"],
+                         [{"note": "Home.md", "link": "Ghost"}])
+
 
 if __name__ == "__main__":
     unittest.main()

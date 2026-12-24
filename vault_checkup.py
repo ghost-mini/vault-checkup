@@ -13,7 +13,7 @@ from datetime import date
 SKIP_TOP = {"Templates", "Logs"}  # checked-as-targets, never checked as notes
 
 FENCE_RE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
-INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1", re.DOTALL)
+INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1")  # one line only: a stray backtick on another line can't hide a link
 LINK_RE = re.compile(r"\[\[([^\[\]]*?)\]\]")
 KEY_RE = re.compile(r"^(\w[\w -]*):\s*(.*)$")
 LIST_ITEM_RE = re.compile(r"^\s*-\s*(.*)$")
