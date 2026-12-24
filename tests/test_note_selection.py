@@ -37,6 +37,13 @@ class NoteSelection(unittest.TestCase):
         self.note("Home.md", "[[Tpl]] and [[log]] and [[Templates/Tpl]]")
         self.assertEqual(result(self.vault)["broken_links"], [])
 
+    def test_link_to_symlinked_note_is_not_broken(self):
+        with open(os.path.join(self.vault, "real.md"), "w") as f:
+            f.write("real")
+        os.symlink(os.path.join(self.vault, "real.md"), os.path.join(self.vault, "alias.md"))
+        self.note("Home.md", "See [[alias]] and [[alias.md]].")
+        self.assertEqual(result(self.vault)["broken_links"], [])
+
     def test_extension_case_and_symlink_files(self):
         self.note("upper.MD", "See [[Ghost upper]].")
         link = os.path.join(self.vault, "link.md")

@@ -21,8 +21,8 @@ REQUIRED = ["type", "status", "tags"]
 OLD_INBOX_DAYS = 7
 
 
-def strip_code(text):
-    """Remove fenced code blocks and inline code spans."""
+def text_without_code(text):
+    """Return the text with fenced code blocks and inline code spans removed."""
     out = []
     fence = None
     for line in text.splitlines():
@@ -43,7 +43,7 @@ def strip_code(text):
 def link_targets(text):
     """Yield link targets in order, without | and # parts, deduplicated."""
     seen = set()
-    for m in LINK_RE.finditer(strip_code(text)):
+    for m in LINK_RE.finditer(text_without_code(text)):
         target = m.group(1).replace("\\|", "|").split("|", 1)[0].split("#", 1)[0].strip()
         if target and target not in seen:
             seen.add(target)
@@ -65,8 +65,6 @@ def collect(vault):
                 excluded.add(prefix + d + "/")
         for name in files:
             full = os.path.join(base, name)
-            if os.path.islink(full):
-                continue
             rel = (rel_base + "/" if rel_base != "." else "") + name
             low = rel.lower()
             target_keys.add(low)
@@ -76,6 +74,9 @@ def collect(vault):
                 target_keys.add(suf)
                 if suf.endswith(".md"):
                     target_keys.add(suf[:-3])
+            # never follow symbolic links: a symlink counts as a link target, not a note
+            if os.path.islink(full):
+                continue
             if rel.lower().endswith(".md") and checked:
                 try:
                     with open(full, "r", encoding="utf-8", errors="replace") as f:
@@ -138,6 +139,7 @@ def missing_properties(notes):
                 missing.append(key)
         if missing:
             found.append({"note": rel, "missing": missing})
+    found.sort(key=lambda d: d["note"])
     return found
 
 

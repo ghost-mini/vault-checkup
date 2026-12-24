@@ -1,20 +1,11 @@
-import json, os, subprocess, sys, tempfile, shutil, unittest
+import json
+import os
+import unittest
 
-SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "vault_checkup.py")
-
-
-def run(vault, *args):
-    return subprocess.run([sys.executable, SCRIPT, vault] + list(args),
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+from helpers import VaultTestCase, run
 
 
-class CommandLine(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.dir)
-        self.vault = os.path.join(self.dir, "v")
-        os.makedirs(self.vault)
-
+class CommandLine(VaultTestCase):
     def test_not_a_folder_exits_2_with_a_message(self):
         r = run(os.path.join(self.dir, "nowhere"))
         self.assertEqual(r.returncode, 2)
@@ -29,11 +20,8 @@ class CommandLine(unittest.TestCase):
                           "possible_duplicates": [], "old_inbox": []})
 
     def test_friendly_report_names_each_check(self):
-        with open(os.path.join(self.vault, "Inbox.md"), "w") as f:
-            f.write("See [[Ghost]].")
-        os.makedirs(os.path.join(self.vault, "Inbox"))
-        with open(os.path.join(self.vault, "Inbox", "old.md"), "w") as f:
-            f.write("---\ncreated: 2026-12-01\n---\nText.")
+        self.note("Inbox.md", "See [[Ghost]].")
+        self.note("Inbox/old.md", "---\ncreated: 2026-12-01\n---\nText.")
         r = run(self.vault, "--today", "2026-12-24")
         self.assertEqual(r.returncode, 0, r.stderr.decode())
         text = r.stdout.decode()
