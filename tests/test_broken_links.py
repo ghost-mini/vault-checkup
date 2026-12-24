@@ -29,6 +29,23 @@ class BrokenLinks(VaultTestCase):
         self.note("Research/Desk lamps.md", "x")
         self.assertEqual(json_result(self.vault)["broken_links"], [{"note": "Home.md", "link": "Ghost"}])
 
+    def test_accented_names_match_after_nfc_normalization(self):
+        # the same name written in two Unicode forms: composed and decomposed
+        self.note("Caf\u00e9 menu.md", "Real note.")
+        self.note("Home.md", "See [[Cafe\u0301 menu]] and [[caf\u00e9 menu]].")
+        self.assertEqual(json_result(self.vault)["broken_links"], [])
+
+    def test_leading_slash_counts_from_the_top_of_the_vault(self):
+        self.note("Research/Desk lamps.md", "Real note.")
+        self.note("photo.png", "x")
+        self.note("Home.md", "See [[/Research/Desk lamps]] and [[/photo.png]].")
+        self.assertEqual(json_result(self.vault)["broken_links"], [])
+
+    def test_leading_slash_to_a_missing_note_is_broken(self):
+        self.note("Home.md", "See [[/Ghost]].")
+        self.assertEqual(json_result(self.vault)["broken_links"],
+                         [{"note": "Home.md", "link": "/Ghost"}])
+
 
 if __name__ == "__main__":
     unittest.main()

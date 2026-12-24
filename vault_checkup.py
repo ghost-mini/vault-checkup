@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from datetime import date
 
 SKIP_TOP = {"Templates", "Logs"}  # checked-as-targets, never checked as notes
@@ -66,9 +67,11 @@ def collect(vault):
         for name in files:
             full = os.path.join(base, name)
             rel = (rel_base + "/" if rel_base != "." else "") + name
-            low = rel.lower()
+            # keys compare after NFC normalization, on both link and file name
+            nfc = unicodedata.normalize("NFC", rel)
+            low = nfc.lower()
             target_keys.add(low)
-            parts = rel.split("/")
+            parts = nfc.split("/")
             for i in range(len(parts)):
                 suf = "/".join(parts[i:]).lower()
                 target_keys.add(suf)
@@ -79,7 +82,7 @@ def collect(vault):
                 continue
             if rel.lower().endswith(".md") and checked:
                 try:
-                    with open(full, "r", encoding="utf-8", errors="replace") as f:
+                    with open(full, "r", encoding="utf-8-sig", errors="replace") as f:
                         notes.append((rel, f.read()))
                 except OSError:
                     pass
@@ -90,7 +93,9 @@ def broken_links(notes, target_keys):
     found = []
     for rel, text in notes:
         for target in link_targets(text):
-            key = target.lower()
+            key = unicodedata.normalize("NFC", target).lower()
+            if key.startswith("/"):
+                key = key[1:]  # a leading / counts from the top of the vault
             if key not in target_keys and key + ".md" not in target_keys:
                 found.append({"note": rel, "link": target})
     found.sort(key=lambda d: (d["note"], d["link"]))
@@ -181,12 +186,22 @@ def possible_duplicates(notes):
 
 
 def name_key(stem):
-    """File name without case, punctuation, extra spaces and a trailing copy number."""
+    """File name without case, punctuation, extra spaces and a trailing copy number.
+
+    A trailing number is only dropped when it is a copy number from 1 to 99
+    and not part of a date, so "Meeting 2026-12-23" and "Goals 2025" keep it.
+    """
     s = re.sub(r"[^\w\s]", " ", stem.casefold())
     s = re.sub(r"\s+", " ", s).strip()
     if re.fullmatch(r"[\d\s]+", s):
         return s  # a number or a date must keep its number
-    return re.sub(r"\s+\d+$", "", s)
+    tokens = s.split(" ")
+    if len(tokens) >= 2 and tokens[-1].isdigit():
+        is_date = (len(tokens) >= 3 and all(t.isdigit() for t in tokens[-3:])
+                   and len(tokens[-3]) == 4)
+        if not is_date and 1 <= int(tokens[-1]) <= 99:
+            return " ".join(tokens[:-1])
+    return s
 
 
 def created_date(front_lines):
@@ -253,14 +268,16 @@ def main(argv):
     today = date.today()
     if "--today" in args:
         i = args.index("--today")
-        if i + 1 < len(args):
-            try:
-                today = date.fromisoformat(args[i + 1])
-            except ValueError:
-                pass
-            del args[i:i + 2]
-        else:
-            del args[i:i + 1]
+        if i + 1 >= len(args):
+            print("vault_checkup: --today needs a date like 2026-12-24", file=sys.stderr)
+            return 2
+        try:
+            today = date.fromisoformat(args[i + 1])
+        except ValueError:
+            print("vault_checkup: can't read the --today date %r, please use the form YYYY-MM-DD"
+                  % args[i + 1], file=sys.stderr)
+            return 2
+        del args[i:i + 2]
     vault = args[0] if args else None
     if vault is None or not os.path.isdir(vault):
         print("vault_checkup: please give a folder that exists", file=sys.stderr)
